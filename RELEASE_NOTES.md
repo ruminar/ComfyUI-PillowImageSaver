@@ -1,5 +1,13 @@
 # Release Notes
 
+## 0.1.2 - Direct output and custom filenames
+
+Save JPEGs directly to a chosen folder and set the filename from Workflow Dispatcher.
+
+* Prefix an absolute `output_dir` with `*` to save directly in that folder. For example, `*D:/Novel/images` skips the configured directory pattern for that save.
+* Connect the optional `filename` input to Workflow Dispatcher to set the name before the counter. `Scene01` produces `Scene01_0001.jpg`, then `Scene01_0002.jpg`. Existing files keep their names and the counter continues from them.
+* An unconnected, null, or blank `filename` uses the existing prefix, label, and date settings.
+
 ## 0.1.1 - Safer JPEG output
 
 This maintenance release improves filename collision handling, output path safety, and JPEG comment integrity.

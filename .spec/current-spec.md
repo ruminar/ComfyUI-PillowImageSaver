@@ -15,7 +15,8 @@ Both sibling projects should keep the same user-facing behavior where possible.
 - `RETURN_TYPES = ()`
 - `OUTPUT_NODE = True`
 - Return `{}`
-- Optional `output_dir`, `label`, and `comment` input pins
+- Optional `output_dir`, `label`, `comment`, and `filename` input pins
+- A nonblank `filename` overrides the filename stem only. Strip any trailing JPEG extension and replace invalid path characters with underscores. Preserve the directory pattern and append the next counter and `.jpg`.
 - `label` may receive `ckpt_name_safe` from HandpickerSuite, but no direct dependency is allowed
 - Existing `ckpt_name_safe` hyphens must be preserved
 - Date text is captured once per node execution
@@ -32,6 +33,10 @@ quality: 80
 subsampling: 4:2:2
 progressive: false
 ```
+
+## Direct output
+
+An `output_dir` starting with `*` must contain an absolute path after the marker. Create that folder if necessary and use `directory_pattern=none` for this call. Keep the usual filename, label, and counter rules.
 
 ## Directory patterns
 

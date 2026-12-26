@@ -49,12 +49,17 @@ Optional input pins:
 - `output_dir`: base output directory. Connect from a string/text node.
 - `label`: optional extra naming string. You can connect `ckpt_name_safe` or any other label string.
 - `comment`: JPEG comment string. Connect from a string/text node.
+- `filename`: Optional filename stem, for example `Scene01`. Connect the Workflow Dispatcher output of the same name.
+
+A nonblank `filename` replaces the prefix, label and date in the filename. The saver appends the next counter and `.jpg`, for example `Scene01_0001.jpg`. A trailing `.jpg` or `.jpeg` is optional. Directory patterns still use the configured prefix and label. An unconnected, null or blank value uses the usual naming rules.
 
 If `output_dir` is unconnected or empty, ComfyUI's standard output directory is used.
 
 If `output_dir` is a relative path, it is resolved under ComfyUI's standard output directory.
 
-If `output_dir` is an absolute path, it is used as-is.
+An absolute `output_dir` sets the base folder for `directory_pattern`.
+
+Prefix an absolute path with `*` to save JPEGs directly in that folder, for example `*D:\Novel\images`. The node creates the folder if needed and skips the directory pattern and its label requirement for this save. File naming and numbering still apply. A missing or relative path after the asterisk raises an error.
 
 Windows drive-relative paths such as `C:foo` are rejected. Use an absolute path such as `C:\foo` instead.
 
@@ -137,7 +142,7 @@ image_meinamix_v11_0001.jpg
 image_meinamix_v11_20260601_1423_0001.jpg
 ```
 
-If `label` is connected, it is included in the filename automatically.
+The default naming rule includes `label` when connected.
 
 The timestamp is fixed once per node execution, so images in the same batch use the same timestamp.
 

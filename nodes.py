@@ -2,6 +2,7 @@ import ntpath
 import os
 import re
 from datetime import datetime
+from pathlib import PurePath
 from typing import Any, List, Optional, Tuple
 
 import numpy as np
@@ -216,6 +217,13 @@ def _build_save_dir(
     label_safe: Optional[str],
     dir_date_text: str,
 ) -> str:
+    raw = str(output_dir).strip() if output_dir is not None else ""
+    if raw.startswith("*"):
+        output_dir = raw[1:]
+        if not PurePath(output_dir).is_absolute() or "\x00" in output_dir:
+            raise RuntimeError("Direct output requires an absolute path after '*'.")
+        directory_pattern = "none"
+
     base_dir = _resolve_base_output_dir(output_dir)
     parts = _build_directory_parts(directory_pattern, prefix_safe, label_safe, dir_date_text)
     save_dir = os.path.join(base_dir, *parts) if parts else base_dir
@@ -227,7 +235,16 @@ def _build_filename_stem(
     prefix_safe: str,
     label_safe: Optional[str],
     file_date_text: str,
+    filename: Optional[str] = None,
 ) -> str:
+    if isinstance(filename, str):
+        name = re.sub(r"\.jpe?g$", "", filename.strip(), flags=re.IGNORECASE)
+        name = INVALID_PATH_CHARS_RE.sub("_", name).strip(" .")
+        if name:
+            if name.split(".", 1)[0].upper() in WINDOWS_RESERVED_NAMES:
+                name = "_" + name
+            return name[:MAX_FILENAME_STEM_LENGTH].rstrip(" .")
+
     parts = [prefix_safe]
     if label_safe:
         parts.append(label_safe)
@@ -338,6 +355,7 @@ class PillowImageJpegSave:
                 "output_dir": ("STRING", {"forceInput": True}),
                 "label": ("STRING", {"forceInput": True}),
                 "comment": ("STRING", {"forceInput": True}),
+                "filename": ("STRING", {"forceInput": True}),
             },
         }
 
@@ -358,6 +376,7 @@ class PillowImageJpegSave:
         output_dir=None,
         label=None,
         comment=None,
+        filename=None,
     ):
         now = datetime.now()
         prefix_safe = _sanitize_path_part(filename_prefix, fallback="image")
@@ -368,7 +387,7 @@ class PillowImageJpegSave:
         dir_date_text = _build_dir_date_text(now)
         file_date_text = _build_file_date_text(filename_date_format, now)
         save_dir = _build_save_dir(output_dir, directory_pattern, prefix_safe, label_safe, dir_date_text)
-        stem = _build_filename_stem(prefix_safe, label_safe, file_date_text)
+        stem = _build_filename_stem(prefix_safe, label_safe, file_date_text, filename)
         counter = _next_counter(save_dir, stem)
 
         pillow_subsampling = SUBSAMPLING_TO_PILLOW[subsampling]
