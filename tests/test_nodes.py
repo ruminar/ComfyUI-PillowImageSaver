@@ -41,7 +41,74 @@ class CounterTests(unittest.TestCase):
             self.assertEqual(nodes._next_counter(temp_dir, "cat"), 2)
 
 
+class FilenameOverrideTests(unittest.TestCase):
+    def test_blank_filename_keeps_default_components(self):
+        for value in (None, "", "  "):
+            with self.subTest(value=value):
+                stem = nodes._build_filename_stem("image", "model", "20261226", value)
+                self.assertEqual(stem, "image_model_20261226")
+
+    def test_filename_override_is_a_single_component(self):
+        for value in ("第1話 Scene__01", "第1話 Scene__01.JPG", "第1話 Scene__01.jpeg"):
+            with self.subTest(value=value):
+                stem = nodes._build_filename_stem("image", "model", "20261226", value)
+                self.assertEqual(stem, "第1話 Scene__01")
+        stem = nodes._build_filename_stem("image", None, "", r"../folder\Scene01")
+        self.assertEqual(Path(stem).name, stem)
+        self.assertNotIn("/", stem)
+        self.assertNotIn("\\", stem)
+
+    def test_named_batch_keeps_directories_and_continues_counter(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            target = Path(temp_dir, "work", "checkpoint")
+            target.mkdir(parents=True)
+            existing = target / "Scene01_0001.jpg"
+            existing.write_bytes(b"keep")
+            tensor = _FakeTensor(np.zeros((4, 5, 3), dtype=np.float32))
+            nodes.PillowImageJpegSave().save_images(
+                [tensor, tensor], "work", "prefix/label", "yyyyMMdd", 80, "4:2:2", False,
+                output_dir=temp_dir, label="checkpoint", filename="Scene01",
+            )
+            self.assertEqual(existing.read_bytes(), b"keep")
+            self.assertEqual(
+                sorted(path.name for path in target.iterdir()),
+                ["Scene01_0001.jpg", "Scene01_0002.jpg", "Scene01_0003.jpg"],
+            )
+
+
 class OutputDirectoryTests(unittest.TestCase):
+    def test_direct_save_skips_pattern_and_preserves_jpeg_numbering(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            target = Path(temp_dir, "第1話", "images")
+            tensor = _FakeTensor(np.zeros((4, 5, 3), dtype=np.float32))
+            saver = nodes.PillowImageJpegSave()
+            for _ in range(2):
+                saver.save_images(
+                    [tensor], "novel", "prefix/label/date", "none", 80, "4:2:2", False,
+                    output_dir="*" + str(target),
+                )
+            files = sorted(target.iterdir())
+            self.assertEqual([path.name for path in files], ["novel_0001.jpg", "novel_0002.jpg"])
+            for path in files:
+                with Image.open(path) as image:
+                    image.load()
+                    self.assertEqual(image.format, "JPEG")
+                    self.assertEqual(image.size, (5, 4))
+
+    def test_plain_output_still_uses_pattern_and_requires_label(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            result = nodes._build_save_dir(temp_dir, "prefix/date", "image", None, "20261226")
+            self.assertEqual(Path(result), Path(temp_dir, "image", "20261226"))
+            with self.assertRaisesRegex(RuntimeError, "label"):
+                nodes._build_save_dir(temp_dir, "label", "image", None, "20261226")
+
+    def test_direct_save_requires_an_absolute_path(self):
+        for value in ("*", "*relative", "*D:relative", "**" + str(Path.cwd())):
+            with self.subTest(value=value), mock.patch.object(nodes.os, "makedirs") as mkdir:
+                with self.assertRaisesRegex(RuntimeError, "absolute path"):
+                    nodes._build_save_dir(value, "none", "image", None, "20261226")
+                mkdir.assert_not_called()
+
     def test_windows_drive_relative_path_is_rejected(self):
         for path_text in ("C:foo", "c:foo", "C:"):
             with self.subTest(path_text=path_text):
